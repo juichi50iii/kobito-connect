@@ -95,6 +95,12 @@ h3{font-size:15px;font-weight:900;margin:0 0 10px}
 .nv-a{white-space:pre}
 .hint.nv-note{color:var(--right)}
 .row input[type=range]{grid-column:1/-1;width:100%}
+.rotfig{display:flex;align-items:center;gap:14px;padding:2px 0 10px}
+.rotfig-svg{width:150px;height:auto;flex:none}
+.rotfig-keys{display:grid;gap:4px;font-size:12px;color:var(--muted);min-width:0}
+.rotfig-k{display:flex;align-items:center;gap:8px}
+.rotfig-k i{flex:none;width:22px;border-top:2px solid var(--muted)}
+.rotfig-k i.d{border-top:1.5px dashed var(--muted)}
 input[type=range]{--c:var(--ink);--p:50%;-webkit-appearance:none;appearance:none;height:22px;background:transparent;margin:2px 0}
 .card.l input[type=range]{--c:var(--left)} .card.r input[type=range]{--c:var(--right)}
 input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:5px;background:linear-gradient(to right,var(--c) var(--p),#DAD7D0 var(--p))}
@@ -1637,7 +1643,8 @@ function renderBall() {
     const card = el("div", { class: "card " + side.toLowerCase() }, el("h3", {}, SIDE_JA[side] + "のボール"));
     const add = (...xs) => xs.forEach(x => x && card.append(x));
     add(slider(bp + ".cpi", OV.cpi.name, { ...cpiRange(), hint: `大きいほど少し転がしただけで大きく動く(${M.sensor})` }), ovNote(side, "cpi"),
-      slider(bp + ".rot", "向きの補正", { min: 0, max: 45, unit: "°", hint: "親指の可動域に沿って自然に転がせる向きと、センサーの向きとを補正する角度。" }));
+      ...(() => { const f = rotFig(side, get(cfg, bp + ".rot"));
+        return [slider(bp + ".rot", "向きの補正", { min: 0, max: 45, unit: "°", hint: "親指の可動域に沿って自然に転がせる向きと、センサーの向きとを補正する角度。", after: () => f.upd(get(cfg, bp + ".rot")) }), f.el]; })());
     const sec = (mode, fill) => {
       const used = cfg.layers.map((l, i) => l.ball[side].mode === mode ? i : -1).filter(i => i >= 0);
       const m = el("div", { class: "mode" }, el("div", { class: "mode-h" }, el("b", {}, BALL_MODES[mode] + "のとき"),
@@ -1912,6 +1919,30 @@ function numField(v, o, name, onSet) {
   inp.addEventListener("focus", () => inp.select());
   show(v);
   return { el: el("label", { class: "val nv" }, pre, inp, suf), note, show: x => { show(x); note.hidden = true; } };
+}
+
+function rotFig(side, deg) {
+  const NS = "http://www.w3.org/2000/svg", mk = (t, a, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
+  const c = side === "L" ? "var(--left)" : "var(--right)", R = 40;
+  const svg = mk("svg", { viewBox: "-64 -58 128 116", class: "rotfig-svg", role: "img" });
+  const sens = mk("g", { stroke: "var(--muted)", "stroke-width": 1.4, "stroke-dasharray": "3 3", fill: "none" });
+  sens.append(mk("line", { x1: -R, y1: 0, x2: R, y2: 0 }), mk("line", { x1: 0, y1: R, x2: 0, y2: -R }));
+  const lab = (x, y, t, col) => mk("text", { x, y, "font-size": 9, "font-weight": 700, fill: col, "text-anchor": "middle", "dominant-baseline": "central" }, t);
+  svg.append(sens, lab(R + 9, 0, "X", "var(--muted)"), lab(0, -R - 9, "Y", "var(--muted)"));
+  const arc = mk("path", { fill: "none", stroke: c, "stroke-width": 1.2, opacity: .7 });
+  const cor = mk("g", { stroke: c, "stroke-width": 2.2, "stroke-linecap": "round", fill: "none" });
+  const head = (x, y, dx, dy) => mk("path", { d: `M${x - dx * 6 - dy * 4},${y - dy * 6 + dx * 4} L${x},${y} L${x - dx * 6 + dy * 4},${y - dy * 6 - dx * 4}` });
+  cor.append(mk("line", { x1: -R, y1: 0, x2: R, y2: 0 }), mk("line", { x1: 0, y1: R, x2: 0, y2: -R }), head(R, 0, 1, 0), head(0, -R, 0, -1));
+  svg.append(arc, cor);
+  const upd = d => {
+    const a = (side === "L" ? 1 : -1) * d, rad = a * Math.PI / 180, r = 26;
+    cor.setAttribute("transform", `rotate(${a})`);
+    const ex = r * Math.cos(rad), ey = r * Math.sin(rad);
+    arc.setAttribute("d", d ? `M${r},0 A${r},${r} 0 0,${a > 0 ? 1 : 0} ${ex.toFixed(2)},${ey.toFixed(2)}` : "");
+  };
+  upd(deg || 0);
+  const key = (dash, t) => el("span", { class: "rotfig-k" }, el("i", { class: dash ? "d" : "s", style: dash ? "" : `border-color:${c}` }), t);
+  return { el: el("div", { class: "rotfig" }, svg, el("div", { class: "rotfig-keys" }, key(true, "センサーの向き"), key(false, "補正したあと"))), upd };
 }
 function slider(path, name, o) {
   const v = get(cfg, path);

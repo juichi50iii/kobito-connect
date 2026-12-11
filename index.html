@@ -2315,7 +2315,7 @@ document.addEventListener("contextmenu", e => { if (view === "shida" && sd.mode 
 window.addEventListener("blur", () => { if (!ck.live && ck.held.size) { ck.held.clear(); ck.layer = 0; if (view === "shida") renderShida(); } });
 
 function ckWatchSync() {
-  const want = connected && kc.via === "usb" && kc.watch !== false && view === "shida" && sd.mode === "check";
+  const want = connected && (kc.via === "usb" || kc.bleEv) && kc.watch !== false && view === "shida" && sd.mode === "check";
   if (want && !ck.watchT) {
     const ask = () => kcCall([0x20, 1]).then(d => {
       if (!ck.watchT) return;
@@ -2327,7 +2327,7 @@ function ckWatchSync() {
 function ckWatchStop() {
   clearInterval(ck.watchT); ck.watchT = null;
   const was = ck.live; ck.live = false; ck.held = new Map(); ck.layer = 0;
-  if (was && connected && kc.via === "usb") kcCall([0x20, 0]).catch(() => {});
+  if (was && connected && (kc.via === "usb" || kc.bleEv)) kcCall([0x20, 0]).catch(() => {});
 }
 const ckKeyN = () => orig.keymap[0].length;
 function ckLiveLabel(pos, l) {
@@ -4097,6 +4097,14 @@ async function kcConnect() {
     const svc = await gatt.getPrimaryService(KC_SVC);
     kc.dev = dev; kc.ch = await svc.getCharacteristic(KC_RPC); kc.via = "ble"; kc.xfer = bleXfer;
     dev.addEventListener("gattserverdisconnected", kcLost);
+    kc.bleEv = false;
+    if (kc.ch.properties.notify) try {
+      kc.ch.addEventListener("characteristicvaluechanged", e => {
+        const v = e.target.value, f = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+        if (f[0] === 0xF0 && f.length >= 3) ckLiveEvent(f);
+      });
+      await kc.ch.startNotifications(); kc.bleEv = true;
+    } catch (e) { console.warn("[kc] notify", e.name, e.message); }
     await kcLoad();
   } catch (e) {
     kcSetStatus("デモ(未接続)"); console.error("[kc] connect/load", e.name, e.message, e);

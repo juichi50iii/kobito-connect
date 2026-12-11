@@ -3706,7 +3706,7 @@ function renderImport() {
   ta.addEventListener("dragleave", () => ta.classList.remove("drag"));
   ta.addEventListener("drop", async e => { e.preventDefault(); ta.classList.remove("drag"); const f = e.dataTransfer.files[0]; if (f) { ta.value = await f.text(); go(); } });
   box.append(el("h3", {}, "keymap を読み込む"),
-    el("p", { class: "exp-note" }, "今お使いの keymap(config/KobitoKey.keymap)を貼ると、キー配置・レイヤーの名前・同時押しを、このページにそのまま写します。写したあと下の「書き出す」でファイルにして、自分のリポジトリに貼れば、コビトコネクト対応のファームになります。ボールの速さなどは読み込まないので、読み込んだあと「トラックボール」の画面で合わせてください。"),
+    el("p", { class: "exp-note" }, "今お使いの keymap(前のファームの config/KobitoKey.keymap)を貼ると、キー配置・レイヤーの名前・同時押しを、このページにそのまま写します。ファームにするときは、コビトコネクト対応のリポジトリ(github.com/juichi50iii/KobitoKey_Connect)を Fork して、下の「書き出す」で出たファイルを同じ名前のファイルに貼ってください。前のリポジトリに貼っても、コビトコネクト対応にはなりません。ボールの速さなどは読み込まないので、読み込んだあと「トラックボール」の画面で合わせてください。"),
     ta, el("div", { class: "imp-bar" }, el("button", { class: "btn", onclick: () => file.click() }, "ファイルを選ぶ"), el("span", { class: "grow" }), el("button", { class: "btn dark", onclick: go }, "読み込む")), file);
   const r = kmRes; if (!r) return;
   if (r.error) { box.append(el("div", { class: "imp-res bad" }, el("b", {}, "読み込めませんでした"), el("div", {}, r.error))); return; }

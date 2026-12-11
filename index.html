@@ -12,7 +12,7 @@
 <meta property="og:site_name" content="小人キー">
 <meta property="og:description" content="小人キー・小人キー改・超小人キーの設定を、ブラウザから USB か Bluetooth で変えるページ">
 <meta property="og:url" content="https://juichi50iii.github.io/kobito-connect/">
-<meta property="og:image" content="https://juichi50iii.github.io/kobito-connect/og.jpg?v=1">
+<meta property="og:image" content="https://juichi50iii.github.io/kobito-connect/og.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -4417,6 +4417,7 @@ let stFill = () => {}, stOnlyBle = false;
   const WMODE = new URLSearchParams(location.search).get("w") === "b" ? "b" : "a";
   const portraitQ = matchMedia("(max-width:699px),(max-aspect-ratio:21/20)");
   let uid = 0, geo = null;
+  const OG = /[?&]og\b/.test(location.search);
 
   const LOGO = (a, b, c, id = "lm" + (window.LOGO_N = (window.LOGO_N || 0) + 1)) => `<path fill="${a}" d="M687 406 L758.7 477.7 L438.4 803.5 L388.5 803.5 L339 754Z"/><mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" height="1200"><rect width="1200" height="1200" fill="#fff"/><circle class="lh" cx="808.9" cy="639.6" r="77.5" fill="#000"/></mask><path fill="${b}" mask="url(#${id})" d="M693.1 561.3 L885.9 754.1 L836.5 803.5 L786.3 803.5 L627.7 628 Z"/><g fill="${c}"><circle class="lf" cx="358.3" cy="657.4" r="44"/><circle class="lf" cx="427.9" cy="587.8" r="44"/><circle class="lf" cx="497.6" cy="518.1" r="44"/><circle class="lf" cx="567.2" cy="448.5" r="44"/><circle class="lb" cx="808.9" cy="639.6" r="66"/></g>`;
   function placeWords(cols, rows, r, A, B, block = []) {
@@ -4562,17 +4563,18 @@ let stFill = () => {}, stOnlyBle = false;
       out += `<linearGradient id="${id}" x1="0" y1="0" x2="${s[1] > s[2] ? 1 : 0}" y2="${s[1] > s[2] ? 0 : 1}"><stop offset="0" stop-color="${f}"/><stop offset="1" stop-color="${f}"/></linearGradient>`
         + `<rect class="st-ges"${at} x="${X}" y="${Y}" width="${w}" height="${h}" fill="url(#${id})" data-g="${id}" data-c="${f}" data-t="${4 * BEAT}" data-d="${(o % 4) * BEAT}" data-dn="${ra() < .5 ? 1 : 0}"/>`;
     };
-    const portrait = cols < rows, NAME = [...(WMODE === "b" ? "小人コネクト接続" : "コビトコネクト")], BTN = WMODE === "b" ? [] : [..."接続"];
-    const PAIR = r() < .5, NL = PAIR ? 2 : 1 + Math.floor(r() * 2);
+    const portrait = cols < rows, NAME = [...(WMODE === "b" && !OG ? "小人コネクト接続" : "コビトコネクト")], BTN = WMODE === "b" || OG ? [] : [..."接続"];
+    const PAIR = OG || r() < .5, NL = PAIR ? 2 : 1 + Math.floor(r() * 2);
     let LG, LB, WD, DM; for (let lt = 0; lt < 120; lt++) { LG = []; LB = []; const pr = PAIR && lt < 100, n = pr ? 2 : PAIR ? 1 : lt < 60 ? NL : lt < 100 ? Math.min(NL, 2) : 1;
       const free = (x, y, w, h, gap) => x >= 0 && y >= 0 && x + w <= cols && y + h <= rows && !LG.some(g => x - gap < g.x + g.rw && g.x < x + w + gap && y - gap < g.y + g.h && g.y < y + h + gap);
       const add = (x, y, w, h, m, c = x + w / 2, rw = w) => { LG.push({ x, y, w, h, m, c, rw }); for (let j = y; j < y + h; j++) for (let i = x; i < x + rw; i++) LB.push([i, j]); };
-      if (pr) for (let t = 0; t < 50; t++) { const [w, h] = r() < .5 ? [3, 2] : [4, 3], W2 = w === 4 ? 9 : 2 * w, hw = Math.floor(W2 / 2), x = Math.floor(r() * (cols - W2 + 1)), y = Math.floor(r() * (rows - h + 1));
+      if (pr) for (let t = 0; t < 50; t++) { const [w, h] = OG ? [4, 3] : r() < .5 ? [3, 2] : [4, 3], W2 = w === 4 ? 9 : 2 * w, hw = Math.floor(W2 / 2), x = OG ? (cols - W2) / 2 : Math.floor(r() * (cols - W2 + 1)), y = OG ? (rows - h) / 2 : Math.floor(r() * (rows - h + 1));
         const PD = W2 / 2 * 17 / 18;
         if (free(x, y, W2, h, 0)) { add(x, y, w, h, false, x + (W2 - PD) / 2, hw); add(x + hw, y, w, h, true, x + (W2 + PD) / 2, W2 - hw); break; } }
       if (!pr) while (LG.length < n) { let ok = false; for (let t = 0; t < 50 && !ok; t++) { const [w, h] = r() < .5 ? [3, 2] : [4, 3], x = Math.floor(r() * (cols - w + 1)), y = Math.floor(r() * (rows - h + 1));
           if (free(x, y, w, h, 1)) { add(x, y, w, h, false); ok = true; } } if (!ok) break; }
       if (LG.length !== n) continue;
+      if (OG) { WD = { name: NAME.map((_, k) => [2, (rows - NAME.length) / 2 + k]), usb: [], s: 1 }; DM = null; break; }
       WD = placeWords(cols, rows, r, NAME, BTN, LB); DM = WD.fail ? null : placeDemo(cols, rows, r, LB, [...WD.name, ...WD.usb]); if (DM) break; }
     const gf = COL.n, gb = COL.o;
     const glyph = (x, y, ch, cls, s = 1, f = gf) => { const at = reg(x, y, s, s, f, "t");    for (let j = y; j < y + s; j++) for (let i = x; i < x + s; i++) used[j][i] = true; const k = span(s) / span(1);
@@ -4584,7 +4586,8 @@ let stFill = () => {}, stOnlyBle = false;
       for (const g of LG) { const k = Math.min(span(g.h) / 399, (span(g.w) / 571.6 + span(g.h) / 399) / 2)   , cx = px(g.c - g.w / 2) + span(g.w) / 2, cy = px(g.y) + span(g.h);
       reg(g.x, g.y, g.rw, g.h, LV ? LC[0] : "logo", "t");    for (let j = g.y; j < g.y + g.h; j++) for (let i = g.x; i < g.x + g.rw; i++) used[j][i] = true;
       out += `<g class="st-logo" transform="translate(${cx} ${cy}) scale(${g.m ? "-" : ""}${k.toFixed(5)} ${k.toFixed(5)}) translate(-600.1 -803.5)">${LOGO(...LC)}</g>`; } }
-    if (WMODE === "b") out += hit(WD.name, NAME, WD.s, "st-usbg", "st-usbc", k => k >= NAME.length - 2 ? gb : gf, "mix");
+    if (OG) out += hit(WD.name, NAME, WD.s, "st-nameg", "st-namec");
+    else if (WMODE === "b") out += hit(WD.name, NAME, WD.s, "st-usbg", "st-usbc", k => k >= NAME.length - 2 ? gb : gf, "mix");
     else out += hit(WD.name, NAME, WD.s, "st-nameg", "st-namec") + hit(WD.usb, BTN, 1, "st-usbg", "st-usbc", () => gb, gb);
     if (DM) out += hit(DM, [..."デモ"], 1, "st-dmg", "st-dmc", () => COL.b, COL.b);
     const KEY = Object.fromEntries(Object.entries(COL).map(([k, v]) => [v, k]));
@@ -4698,7 +4701,7 @@ let stFill = () => {}, stOnlyBle = false;
     const p = portraitQ.matches, key = (p ? "p" : "l") + stOnlyBle;
     if (mode !== key) {
       mode = key;
-      geo = p ? make(8, 16, stOnlyBle ? "Bluetooth接続" : "USB接続") : make(18, 10, stOnlyBle ? "Bluetooth接続" : "USB接続");
+      geo = OG ? make(19, 9, "") : p ? make(8, 16, stOnlyBle ? "Bluetooth接続" : "USB接続") : make(18, 10, stOnlyBle ? "Bluetooth接続" : "USB接続");
       art.innerHTML = geo.svg; animate(art);
     }
     place();

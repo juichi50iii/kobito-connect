@@ -95,16 +95,13 @@ h3{font-size:15px;font-weight:900;margin:0 0 10px}
 .nv-a{white-space:pre}
 .hint.nv-note{color:var(--right)}
 .row input[type=range]{grid-column:1/-1;width:100%}
-.rotfig{display:grid;grid-template-columns:minmax(96px,130px) minmax(0,1fr) auto;align-items:center;gap:10px;padding:2px 0 10px}
-.rotfig-svg{width:100%;height:auto}
-.rotfig-keys{display:grid;gap:4px;font-size:12px;color:var(--muted);min-width:0;line-height:1.4}
+.rotfig{display:flex;align-items:center;gap:16px;padding:2px 0 10px}
+.rotfig-svg{width:150px;height:auto;flex:none}
+.rotfig-keys{display:grid;gap:6px;font-size:12px;color:var(--muted);min-width:0;line-height:1.45}
 .rotfig-k{display:flex;align-items:center;gap:8px}
+.rotfig-note{font-size:11.5px;padding-left:30px}
 .rotfig-k i{flex:none;width:22px;border-top:2px solid var(--muted)}
 .rotfig-k i.d{border-top:1.5px dashed var(--muted)}
-.rotfig-fig{margin:0;display:grid;justify-items:center;gap:2px;flex:none}
-.rotfig-pic{width:80px;height:auto}
-.rotfig-fig figcaption{font-size:11px;color:var(--muted);max-width:8em;text-align:center;line-height:1.45}
-@media (max-width:600px){.rotfig{grid-template-columns:minmax(0,130px) auto;justify-content:space-around}.rotfig-keys{grid-column:1/-1;grid-row:2;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px}}
 input[type=range]{--c:var(--ink);--p:50%;-webkit-appearance:none;appearance:none;height:22px;background:transparent;margin:2px 0}
 .card.l input[type=range]{--c:var(--left)} .card.r input[type=range]{--c:var(--right)}
 input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:5px;background:linear-gradient(to right,var(--c) var(--p),#DAD7D0 var(--p))}
@@ -1927,37 +1924,31 @@ function numField(v, o, name, onSet) {
 
 function rotFig(side, deg) {
   const NS = "http://www.w3.org/2000/svg", mk = (t, a, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
-  const c = side === "L" ? "var(--left)" : "var(--right)", R = 40;
-  const lab = (x, y, t, fs) => mk("text", { x, y, "font-size": fs || 9, "font-weight": 700, fill: "var(--muted)", "text-anchor": "middle", "dominant-baseline": "central" }, t);
-  const svg = mk("svg", { viewBox: "-64 -58 128 116", class: "rotfig-svg", role: "img", "aria-label": "センサーの向きと補正したあとの向き" });
-  const sens = mk("g", { stroke: "var(--muted)", "stroke-width": 1.4, "stroke-dasharray": "3 3", fill: "none" });
+  const c = side === "L" ? "var(--left)" : "var(--right)", R = 25, m = side === "L" ? 1 : -1;
+  const svg = mk("svg", { viewBox: "-36 -46 72 90", class: "rotfig-svg", role: "img", "aria-label": "センサーの向きと補正したあとの向き" });
+  const body = mk("g", { transform: `scale(${m},1)`, fill: "none", stroke: "#B9B4AA", "stroke-width": .8, "stroke-linejoin": "round" });
+  body.append(mk("rect", { x: -13, y: -40, width: 26, height: 54, rx: 2.5 }),
+    mk("rect", { x: -7.5, y: -7.5, width: 15, height: 15, rx: 2.4, transform: "translate(-11,23) rotate(4)" }),
+    mk("rect", { x: -7.5, y: -7.5, width: 15, height: 15, rx: 2.4, transform: "translate(6,29) rotate(-24)" }),
+    mk("circle", { cx: 0, cy: 0, r: 10.5, fill: "var(--bg)" }));
+  const lab = (x, y, t) => mk("text", { x, y, "font-size": 5, "font-weight": 700, fill: "var(--muted)", "text-anchor": "middle", "dominant-baseline": "central" }, t);
+  const sens = mk("g", { stroke: "var(--muted)", "stroke-width": .7, "stroke-dasharray": "1.6 1.4", fill: "none" });
   sens.append(mk("line", { x1: -R, y1: 0, x2: R, y2: 0 }), mk("line", { x1: 0, y1: R, x2: 0, y2: -R }));
-  svg.append(sens, lab(R + 9, 0, "X"), lab(0, -R - 9, "Y"));
-  const arc = mk("path", { fill: "none", stroke: c, "stroke-width": 1.2, opacity: .7 });
-  const cor = mk("g", { stroke: c, "stroke-width": 2.2, "stroke-linecap": "round", fill: "none" });
-  const head = (x, y, dx, dy) => mk("path", { d: `M${x - dx * 6 - dy * 4},${y - dy * 6 + dx * 4} L${x},${y} L${x - dx * 6 + dy * 4},${y - dy * 6 - dx * 4}` });
+  const arc = mk("path", { fill: "none", stroke: c, "stroke-width": .6, opacity: .8 });
+  const cor = mk("g", { stroke: c, "stroke-width": 1.1, "stroke-linecap": "round", "stroke-linejoin": "round", fill: "none" });
+  const head = (x, y, dx, dy) => mk("path", { d: `M${x - dx * 3.2 - dy * 2.2},${y - dy * 3.2 + dx * 2.2} L${x},${y} L${x - dx * 3.2 + dy * 2.2},${y - dy * 3.2 - dx * 2.2}` });
   cor.append(mk("line", { x1: -R, y1: 0, x2: R, y2: 0 }), mk("line", { x1: 0, y1: R, x2: 0, y2: -R }), head(R, 0, 1, 0), head(0, -R, 0, -1));
-  svg.append(arc, cor);
+  svg.append(body, sens, lab(R + 4.5, 0, "X"), lab(0, -R - 4.5, "Y"), arc, cor);
   const upd = d => {
-    const a = (side === "L" ? 1 : -1) * d, rad = a * Math.PI / 180, r = 26;
+    const a = (side === "L" ? 1 : -1) * d, rad = a * Math.PI / 180, r = 16;
     cor.setAttribute("transform", `rotate(${a})`);
     arc.setAttribute("d", d ? `M${r},0 A${r},${r} 0 0,${a > 0 ? 1 : 0} ${(r * Math.cos(rad)).toFixed(2)},${(r * Math.sin(rad)).toFixed(2)}` : "");
   };
   upd(deg || 0);
-  const m = side === "L" ? 1 : -1;
-  const pic = mk("svg", { viewBox: "-30 -44 60 86", class: "rotfig-pic", role: "img", "aria-label": "0° の向き: 本体の横の辺とまっすぐ" });
-  const body = mk("g", { transform: `scale(${m},1)`, fill: "#E4E1DA", stroke: "#AFAAA0", "stroke-width": .9 });
-  body.append(mk("rect", { x: -13, y: -40, width: 26, height: 54, rx: 2.5 }),
-    mk("rect", { x: -7.5, y: -7.5, width: 15, height: 15, rx: 2.4, transform: "translate(-11,23) rotate(4)" }),
-    mk("rect", { x: -7.5, y: -7.5, width: 15, height: 15, rx: 2.4, transform: "translate(6,29) rotate(-24)" }),
-    mk("circle", { cx: 0, cy: 0, r: 10.5, fill: "#fff" }));
-  const zero = mk("g", { stroke: "var(--muted)", "stroke-width": .9, "stroke-dasharray": "2 1.6", fill: "none" });
-  zero.append(mk("line", { x1: -17, y1: 0, x2: 17, y2: 0 }), mk("line", { x1: 0, y1: 17, x2: 0, y2: -17 }));
-  pic.append(body, zero, lab(21, 0, "X", 6), lab(0, -21, "Y", 6));
   const key = (dash, t) => el("span", { class: "rotfig-k" }, el("i", { class: dash ? "d" : "s", style: dash ? "" : `border-color:${c}` }), t);
   return { el: el("div", { class: "rotfig" }, svg,
-    el("div", { class: "rotfig-keys" }, key(true, "センサーの向き(0°)"), key(false, "補正したあと")),
-    el("figure", { class: "rotfig-fig" }, pic, el("figcaption", {}, "0° = 本体の横の辺"))), upd };
+    el("div", { class: "rotfig-keys" }, key(true, "センサーの向き(0°)"), key(false, "補正したあと"),
+      el("span", { class: "rotfig-note" }, "0° は本体の横の辺とまっすぐ"))), upd };
 }
 function slider(path, name, o) {
   const v = get(cfg, path);

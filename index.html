@@ -315,6 +315,9 @@ section.pane[data-view="code"]{min-width:0}
 .sd-bar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted)}
 .sd-bar b{color:var(--ink);font-size:18px;font-variant-numeric:tabular-nums;margin-right:2px}
 .sd-bar .grow{flex:1}
+.ck-away{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0 0;padding:8px 8px 8px 14px;border-radius:10px;background:color-mix(in srgb,var(--warn) 14%,#fff);color:var(--ink);font-size:13px;font-weight:700}
+.ck-away[hidden]{display:none}
+.ck-away .ck-away-t{flex:1;min-width:12em}
 .sd-next{font-size:13px;color:var(--muted)}
 .shida .kbd svg{max-height:max(200px,calc(100vh - 464px))}
 .sd-next b{color:var(--ink)}
@@ -1031,6 +1034,7 @@ function globalViews() {
   return [["input", "キー入力", "Aa"], ["ball", "トラックボール", "◎"], M.haptic && ["haptic", "振動", "≋"], M.pad && ["pad", "メニューパッド", "▤"], ["led", "LEDインジケータ", "●"]].filter(Boolean);
 }
 function go(v, li) {
+  if (ck.away && !(v === "shida" && sd.mode === "check")) { ckAwayEnd(); demoMode = false; renderAll(); return; }
   view = v; if (li != null) { if (lpop !== li) lpop = -1; layer = li; selKey = 0; selKind = "key"; ballEdit = null; delConfirm = false; }
   showView(); refreshSave();
   if (innerWidth < 900) document.querySelector("main").scrollIntoView({ block: "start" }); else scrollTo({ top: 0 });
@@ -1050,8 +1054,8 @@ function renderSide() {
   cd.append(el("button", { class: "si" + (view === "code" ? " on" : ""), onclick: () => go("code") }, el("span", { class: "n" }, "{ }"), el("span", { class: "t" }, "コードの読み書き")));
   const fn = $("#sideFun"); fn.innerHTML = "";
   const sdBtn = (m, ic, nm) => el("button", { class: "si" + (view === "shida" && sd.mode === m ? " on" : ""), onclick: () => { if (sd.mode !== m) { sd.mode = m; ck.held.clear(); } go("shida"); renderSide(); } }, el("span", { class: "n" }, ic), el("span", { class: "t" }, nm));
-  if (!connected && sd.mode === "check") { sd.mode = "type"; ck.held.clear(); }
-  fn.append(sdBtn("type", "✎", "試し打ち")); if (connected) fn.append(sdBtn("check", "✓", "動作確認"));
+  if (!connected && !ck.away && sd.mode === "check") { sd.mode = "type"; ck.held.clear(); }
+  fn.append(sdBtn("type", "✎", "試し打ち")); if (connected || ck.away) fn.append(sdBtn("check", "✓", "動作確認"));
   const rs = $("#sideReset"); rs.innerHTML = "";
   if (connected) {
     const lab = el("span", { class: "t" }, "最初の設定に戻す");
@@ -2176,8 +2180,8 @@ function renderShida() {
   const box = $("#shida"); if (!box) return;
   $("#sdTitle").textContent = sd.mode === "check" ? "動作確認" : "試し打ち";
   ckWatchSync();
-  $("#sdLead").textContent = sd.mode === "check" && ck.live ? SD_LEAD.live : SD_LEAD[sd.mode];
-  if (sd.mode === "check" && ck.live) { renderCheckLive(box); return; }
+  $("#sdLead").textContent = sd.mode === "check" && (ck.live || ck.away || ck.resume) ? SD_LEAD.live : SD_LEAD[sd.mode];
+  if (sd.mode === "check" && (ck.live || ck.away || ck.resume)) { renderCheckLive(box); return; }
   box.innerHTML = "";
   if (sd.mode === "check") { renderCheck(box); return; }
   const jp = SHIDA[sd.i][0], done = sdDone();
@@ -2360,7 +2364,8 @@ function ckWatchSync() {
   if (want && !ck.watchT) {
     const ask = () => kcCall([0x20, 1]).then(d => {
       if (!ck.watchT) return;
-      if (!ck.live) { ck.live = true; ck.liveLayer = d.getUint8(0); ck.held = new Map(); ck.ok = new Set(); ck.okBall = new Set(); ck.lit = new Set(); ck.okPad = new Set(); ck.litPad = new Set(); ck.padE = { R: new Set(), L: new Set() }; ck.padNow = { R: 0, L: 0 }; ck.last = ""; renderShida(); }
+      if (!ck.live && ck.resume) { ck.resume = false; ck.live = true; ck.liveLayer = d.getUint8(0); ck.held = new Map(); ck.lit = new Set(); ck.litPad = new Set(); ck.padNow = { R: 0, L: 0 }; renderShida(); }
+      else if (!ck.live) { ck.live = true; ck.liveLayer = d.getUint8(0); ck.held = new Map(); ck.ok = new Set(); ck.okBall = new Set(); ck.lit = new Set(); ck.okPad = new Set(); ck.litPad = new Set(); ck.padE = { R: new Set(), L: new Set() }; ck.padNow = { R: 0, L: 0 }; ck.last = ""; renderShida(); }
     }).catch(e => { if (/知らない命令/.test(e.message)) { kc.watch = false; ckWatchStop(); renderShida(); } });
     ck.watchT = setInterval(ask, 2000); ask();
   } else if (!want && ck.watchT) ckWatchStop();
@@ -2432,9 +2437,14 @@ function renderCheckLive(box) {
     r.good = el("div", { class: "ck-good", hidden: true });
     r.diagBox = el("div", {});
     r.kb = el("div", { class: "kbd ck-kb" }, r.svg, r.good);
-    const root = el("div", { class: "ck-live" }, bar, r.kb, r.diagBox);
+    r.away = el("div", { class: "ck-away", hidden: true }, el("span", { class: "ck-away-t" }), el("button", { class: "btn", onclick: async () => { await kcAwayTry(); if (!connected) toast(ck.away?.via === "usb" ? "まだ見つかりません。USB を差してから、もう一度押してください" : "まだ見つかりません。キーボードの電源を入れてから、もう一度押してください"); } }, "つなぎ直す"));
+    const root = el("div", { class: "ck-live" }, bar, r.away, r.kb, r.diagBox);
     root._r = r; box.append(root);
   }
+  r.away.hidden = !ck.away;
+  if (ck.away) r.away.querySelector(".ck-away-t").textContent = ck.away.via === "usb"
+    ? "接続が切れています。結果はそのまま残しています。USB を差し直すと、続きから確かめられます。"
+    : "接続が切れています。結果はそのまま残しています。キーボードの電源が戻ると、続きから確かめられます。";
   r.keys.textContent = String(done); r.balls.textContent = String(ck.okBall.size); r.pads.textContent = String(pads.filter(s => ck.okPad.has(s)).length);
   r.diagBtn.hidden = all || !(done || ck.okBall.size || pads.some(s => ck.padE[s].size));
   r.diagBtn.textContent = ck.diag ? "診断を閉じる" : "診断"; r.diagBtn.classList.toggle("on", ck.diag);
@@ -4121,11 +4131,12 @@ function ballFromWire(b, d, o) {
   if (kc.ballRot) b.rot = d.getInt8(o + 16);
 }
 function kcSetStatus(t, on) { stMsg(/未接続/.test(t) ? "" : t); const s = $("#status"); s.classList.toggle("on", !!on); s.querySelector("span").textContent = t; s.title = on ? (kc.ball ? "キーボードとつながっています。キー配置とボールの数字を読み書きできます" : "キーボードとつながっています。いまはキー配置だけ読み書きできます") : s.title; }
-async function kcConnect() {
-  if (connected) { kc.byUser = true; kcClose(); return; }
+async function kcConnect(again) {
+  const quiet = again instanceof EventTarget && "gatt" in again;
+  if (connected) { if (quiet) return; kc.byUser = true; kcClose(); return; }
   if (!navigator.bluetooth) { toast("このブラウザは Bluetooth につなげません(PC の Chrome / Edge で開いてください)"); return; }
-  let dev;
-  try { dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [KC_SVC] }, { namePrefix: "Kobito" }, { namePrefix: "Cho Kobito" }], optionalServices: [KC_SVC] }); }
+  let dev = quiet ? again : null;
+  if (!dev) try { dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [KC_SVC] }, { namePrefix: "Kobito" }, { namePrefix: "Cho Kobito" }], optionalServices: [KC_SVC] }); }
   catch (e) {
     console.error("[kc] requestDevice", e.name, e.message);
     if (e.name === "SecurityError") toast("この画面からはつなげません。Chrome でページを直接開いてください", 6000);
@@ -4133,21 +4144,19 @@ async function kcConnect() {
     return;
   }
   try {
-    kcSetStatus("つないでいます…");
+    if (!quiet) kcSetStatus("つないでいます…");
     const gatt = await dev.gatt.connect();
     const svc = await gatt.getPrimaryService(KC_SVC);
     kc.dev = dev; kc.ch = await svc.getCharacteristic(KC_RPC); kc.via = "ble"; kc.xfer = bleXfer;
-    dev.addEventListener("gattserverdisconnected", kcLost);
+    dev.removeEventListener("gattserverdisconnected", kcLost); dev.addEventListener("gattserverdisconnected", kcLost);
     kc.bleEv = false;
     if (kc.ch.properties.notify) try {
-      kc.ch.addEventListener("characteristicvaluechanged", e => {
-        const v = e.target.value, f = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
-        if (f[0] === 0xF0 && f.length >= 3) ckLiveEvent(f);
-      });
+      kc.ch.removeEventListener("characteristicvaluechanged", kcBleEv); kc.ch.addEventListener("characteristicvaluechanged", kcBleEv);
       await kc.ch.startNotifications(); kc.bleEv = true;
     } catch (e) { console.warn("[kc] notify", e.name, e.message); }
     await kcLoad();
   } catch (e) {
+    if (quiet) { console.debug("[kc] reconnect ble", e.name, e.message); try { dev.gatt.disconnect(); } catch {} return; }
     kcSetStatus("デモ(未接続)"); console.error("[kc] connect/load", e.name, e.message, e);
     const mac = /Mac|Win/.test(navigator.platform) && /Unsupported device/i.test(e.message);
     toast(mac ? "Mac・Windows のブラウザは、Bluetooth ではキーボードにつなげません。USB ケーブルでつないで「USBでつなぐ」を使ってください"
@@ -4155,11 +4164,16 @@ async function kcConnect() {
     try { dev.gatt.disconnect(); } catch {}
   }
 }
-async function kcConnectUsb() {
-  if (connected) { kc.byUser = true; kcClose(); return; }
+function kcBleEv(e) {
+  const v = e.target.value, f = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  if (f[0] === 0xF0 && f.length >= 3) ckLiveEvent(f);
+}
+async function kcConnectUsb(again) {
+  const quiet = typeof SerialPort !== "undefined" && again instanceof SerialPort;
+  if (connected) { if (quiet) return; kc.byUser = true; kcClose(); return; }
   if (!navigator.serial) { toast("このブラウザは USB(シリアル)につなげません(PC の Chrome / Edge で開いてください)"); return; }
-  let port;
-  try { port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x1d50, usbProductId: 0x615e }] }); }
+  let port = quiet ? again : null;
+  if (!port) try { port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x1d50, usbProductId: 0x615e }] }); }
   catch (e) {
     console.error("[kc] requestPort", e.name, e.message);
     if (e.name === "SecurityError") toast("この画面からはつなげません。Chrome でページを直接開いてください", 6000);
@@ -4167,7 +4181,7 @@ async function kcConnectUsb() {
     return;
   }
   try {
-    kcSetStatus("つないでいます…");
+    if (!quiet) kcSetStatus("つないでいます…");
     await port.open({ baudRate: 115200 });
     kc.port = port; kc.via = "usb"; kc.xfer = serXfer;
     ser.buf = new Uint8Array(0); ser.want = null;
@@ -4176,6 +4190,7 @@ async function kcConnectUsb() {
     await ser.writer.write(new Uint8Array(68)); await new Promise(r => setTimeout(r, 250)); ser.buf = new Uint8Array(0); ser.want = null;
     await kcLoad();
   } catch (e) {
+    if (quiet) { console.debug("[kc] reconnect usb", e.name, e.message); await kcClose(); kc.via = null; return; }
     kcSetStatus("デモ(未接続)"); console.error("[kc] usb connect/load", e.name, e.message, e);
     if (/返事がありません/.test(e.message)) stMsg("返事がありません。\n超・改は右手、\n小人キーは左手を\nつないでください", true);
     toast((/返事がありません/.test(e.message) ? "キーボードから返事がありません。コビトコネクト用のファームが入っているか確かめてください。入っているのに返事がないときは、USB を抜いてから電源を入れ直してください(USB を挿したままだと電源スイッチでは再起動しません)"
@@ -4184,6 +4199,7 @@ async function kcConnectUsb() {
   }
 }
 navigator.serial?.addEventListener("disconnect", e => { if (kc.via === "usb" && e.target === kc.port) kcLost(); });
+navigator.serial?.addEventListener("connect", () => { if (ck.away && ck.away.via === "usb") setTimeout(kcAwayTry, 600); });
 const COMBO_MAX = 16, COMBO_KEYS = 4;
 function comboWire(c) {
   const ks = [...c.keys].sort((a, b) => a - b), [lid, p1, p2] = kcEncode(c.bind);
@@ -4206,6 +4222,7 @@ async function kcLoad() {
   if (kc.info.proto < 2) throw new Error("キーボードのファームが古い版です。新しい試しファームを入れてください");
   kc.layers = kc.info.layers;
   const m = kc.info.feat & 2 ? "cho" : kc.info.feat & 1 ? "kai" : "std";
+  if (ck.away) { const same = ck.away.model === m; ckAwayEnd(); ck.resume = same; if (!same) ckReset(); }
   if (m !== model) reset(m);
   kc.keys = Math.min(kc.info.keys, orig.keymap[0].length);
   kc.devOf = {}; kc.lidOf = {};
@@ -4290,12 +4307,29 @@ async function kcLoad() {
     : "キーボードとつながっています。いま読み書きできるのはキー配置だけです。ボール・振動などはファームの値を読めないので、表示は初期値のままです(書き出しで反映)。";
   renderAll(); toast(`${kc.info.name} を読み込みました(レイヤー ${used} 枚)`);
 }
+function kcAwayStart() { clearInterval(kc.awayT); kc.awayT = setInterval(kcAwayTry, 2500); }
+function ckAwayEnd() { clearInterval(kc.awayT); kc.awayT = null; ck.away = null; ck.resume = false; }
+async function kcAwayTry() {
+  const a = ck.away; if (!a || connected || kc.reBusy) return;
+  kc.reBusy = true;
+  try {
+    if (a.via === "ble" && a.dev) await kcConnect(a.dev);
+    else if (a.via === "usb" && navigator.serial) {
+      const ps = await navigator.serial.getPorts();
+      const p = ps.find(x => x === a.port) || ps.find(x => { const i = x.getInfo(); return i.usbVendorId === 0x1d50 && i.usbProductId === 0x615e; });
+      if (p) await kcConnectUsb(p);
+    }
+  } catch (e) { console.debug("[kc] reconnect", e); } finally { kc.reBusy = false; }
+}
 function kcLost() {
   if (!connected) return;
+  const lostVia = kc.via, lostPort = kc.port, lostDev = kc.dev;
   connected = false; kc.ch = null; if (kc.via === "usb") kcClose(); kc.via = null; kcSetStatus("デモ(未接続)");
   $("#btBle").textContent = "Bluetoothでつなぐ"; $("#btUsb").textContent = "USBでつなぐ"; $("#btBle").disabled = $("#btUsb").disabled = false;
-  demoMode = false;
-  renderAll(); toast(kc.byUser ? "切断しました" : "キーボードとの接続が切れました"); kc.byUser = false;
+  const keep = !kc.byUser && view === "shida" && sd.mode === "check" && (ck.live || ck.away);
+  if (keep) { ck.away = { via: lostVia, port: lostPort, dev: lostDev, model }; ck.held = new Map(); ck.padNow = { R: 0, L: 0 }; kcAwayStart(); kcSetStatus("つなぎ直すのを待っています…"); }
+  else demoMode = false;
+  renderAll(); toast(kc.byUser ? "切断しました" : keep ? "接続が切れました。結果は残してあります。つなぎ直すと続きから確かめられます" : "キーボードとの接続が切れました", keep ? 6000 : undefined); kc.byUser = false;
 }
 async function kcSave() {
   const sets = [], bad = [];
@@ -4435,7 +4469,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && mpop) { mp
 $("#stUsb").addEventListener("click", () => stOnlyBle ? kcConnect() : kcConnectUsb());
 $("#stBle").addEventListener("click", kcConnect);
 $("#stDemo").addEventListener("click", () => { demoMode = true; view = "layer"; renderAll(); });
-$("#toStart").addEventListener("click", () => { demoMode = false; cfg = structuredClone(orig); renderAll(); });
+$("#toStart").addEventListener("click", () => { ckAwayEnd(); demoMode = false; cfg = structuredClone(orig); renderAll(); });
 $("#btBle").addEventListener("click", kcConnect);
 $("#btUsb").addEventListener("click", kcConnectUsb);
 {
@@ -4768,7 +4802,7 @@ let stFill = () => {}, stOnlyBle = false;
 let demoMode = false;
 function stMsg(t, bad) { for (const m of [$("#stMsg")]) { if (!m) continue; m.textContent = t || ""; m.classList.toggle("bad", !!bad); } }
 function setPre() {
-  const pre = !connected && !demoMode, was = document.body.classList.contains("pre");
+  const pre = !connected && !demoMode && !ck.away, was = document.body.classList.contains("pre");
   document.body.classList.toggle("pre", pre);
   $("#toStart").hidden = connected;
   if (pre && !was) { scrollTo(0, 0); stFill(); }
